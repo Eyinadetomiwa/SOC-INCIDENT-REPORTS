@@ -5,7 +5,7 @@
 - **Severity:** High
 - **Status:** Contained / Escalated for Credential & Access Review
 - **Lead Investigator:** Eyinade Oluwatomiwa
-- **Environment / SIEM:** TryHackMe (*Juicy Details*) — Splunk (`access.log`, `vsftpd.log`, `auth.log`)
+- **Environment / SIEM:** TryHackMe (*Juicy Details*) - Splunk (`access.log`, `vsftpd.log`, `auth.log`)
 - **Primary MITRE ATT&CK Mapping:** T1110.001 (Brute Force: Password Guessing), T1190 (Exploit Public-Facing Application), T1078 (Valid Accounts)
 
 > **Timezone Note:** All incident timeline timestamps in this report are standardized to **UTC** as recorded inside raw server log entries (e.g., `11/Apr/2021:09:16:31 +0000`). Splunk UI table columns in the attached screenshots reflect a local display offset (`05:16:31`).
@@ -13,8 +13,12 @@
 ---
 
 ## 1. Executive Summary
+Splunk log analysis identified an automated brute-force attack targeting the web login endpoint (`/rest/user/login`) from source IP `192.168.10.5` (`::ffff:192.168.10.5`). On **11 April 2021 between 09:16:27 and 09:16:32 UTC**, the attacker used **Hydra** to send 1,440 login requests, generating `715` failed authentication attempts (`HTTP 401`), `720` server errors (`HTTP 500`), and `5` successful responses (`HTTP 200`) at `09:16:31 UTC`.
 
-Analysis of web server access logs, FTP logs, and system authentication logs in Splunk identified an automated credential brute-force attack targeting `/rest/user/login` from source IP `192.168.10.5` (logged as `::ffff:192.168.10.5`). The attacker used a `Hydra` User-Agent during a high-volume burst on **11 April 2021 at 09:16:27–09:16:32 UTC**, resulting in `715` HTTP `401` rejections, `50` HTTP `500` errors on login `POST` requests, and `5` HTTP `200` responses at `09:16:31 UTC`. Subsequent activity from `192.168.10.5` including `sqlmap` probing at `09:29:15 UTC`, anonymous FTP downloads of `/www-data.bak` and `/coupons_2013.md.bak` at `09:35:45–09:36:08 UTC`, and an SSH login as `www-data` at `09:41:19 UTC` corroborates active compromise and post-exploitation activity.
+Correlating additional logs confirmed that the compromise progressed beyond the initial login:
+* **09:29:15 UTC (`access.log`):** SQL injection exploitation and data extraction attempts against `/rest/products/search` using `sqlmap`.
+* **09:35:45–09:36:08 UTC (`vsftpd.log`):** Anonymous FTP access and download of backup files (`/www-data.bak` and `/coupons_2013.md.bak`).
+* **09:41:19 UTC (`auth.log`):** Successful SSH login as `www-data` from `192.168.10.5`.
 
 ---
 
@@ -22,8 +26,8 @@ Analysis of web server access logs, FTP logs, and system authentication logs in 
 
 An initial inventory across `access.log`, `vsftpd.log`, and `auth.log` established total log coverage across hosts `WEB`, `kali`, and `thunt`. Endpoint aggregation on `host="kali"` (`access.log`) showed `/rest/user/login` as the most heavily hit URI (`1,500` requests), ahead of `/rest/products/search` (`455` requests) and `/rest/user/whoami` (`340` requests).
 
-* **Image:** `img/Screenshot 2026-12-16 223004.png` — Log source and sourcetype distribution (`stats count by host source sourcetype`).
-* **Image:** `img/Screenshot 2026-12-16 215248.png` — Top targeted URIs on `host="kali"` showing `/rest/user/login` (`1,500` hits).
+* **Image:** `img/Screenshot 2026-12-16 223004.png` - Log source and sourcetype distribution (`stats count by host source sourcetype`).
+* **Image:** `img/Screenshot 2026-12-16 215248.png` - Top targeted URIs on `host="kali"` showing `/rest/user/login` (`1,500` hits).
 
 ---
 
